@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gift Overlay</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: transparent;
+      max-height: 800px;
+    }
+
+    /* Preview background - remover no OBS */
+    body.preview {
+      background: transparent;
+      max-height: 800px;
+      padding: 20px;
+    }
+
+    .overlay {
+      display: flex;
+      flex-direction: column;
+      flex-wrap: wrap;
+      gap: 8px;
+      max-width: 340px;
+      max-height: 400px;
+    }
+
+    /* Cada linha de país */
+    .country-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(0, 0, 0, 0.75);
+      border-radius: 12px;
+      padding: 6px 12px;
+      border-left: 4px solid var(--color);
+    }
+
+    /* Imagem do gift */
+    .gift-img {
+      width: 40px;
+      height: 40px;
+      object-fit: contain;
+    }
+
+    /* Seta */
+    .arrow {
+      color: #fff;
+      font-size: 18px;
+      opacity: 0.5;
+    }
+
+    /* Bandeira */
+    .flag-img {
+      width: 40px;
+      height: 28px;
+      border-radius: 3px;
+      object-fit: cover;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+    }
+
+    /* Nome do país */
+    .country-name {
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      flex: 1;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.5);
+    }
+
+    /* Highlight quando recebe gift */
+    .country-row.highlight {
+      animation: flash 0.8s ease-out;
+    }
+
+    @keyframes flash {
+      0% { 
+        background: rgba(255, 255, 255, 0.5);
+        transform: scale(1.05);
+      }
+      100% { 
+        background: rgba(0, 0, 0, 0.75);
+        transform: scale(1);
+      }
+    }
+
+    /* Título */
+    .title {
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+      text-align: center;
+      margin-bottom: 6px;
+      text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Controles de teste */
+    .controls {
+      position: fixed;
+      top: 10px;
+      right: 10px;
+      display: flex;
+      gap: 8px;
+    }
+
+    .controls button {
+      padding: 6px 12px;
+      border: none;
+      border-radius: 6px;
+      font-size: 11px;
+      cursor: pointer;
+      background: rgba(255,255,255,0.2);
+      color: #fff;
+    }
+
+    .controls button:hover {
+      background: rgba(255,255,255,0.3);
+    }
+  </style>
+</head>
+<body class="preview">
+
+  <div class="controls" style="display: none;">
+    <button onclick="document.body.classList.toggle('preview')">Toggle BG</button>
+    <button onclick="testFlash()">Test Flash</button>
+  </div>
+
+  <div class="title">🎁 SEND A GIFT!</div>
+
+  <div class="overlay" id="overlay">
+    <!-- Gerado via JS -->
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // Mapeamento de gifts para URLs de imagem do TikTok
+    // Fonte: https://streamtoearn.io/gifts
+    const giftImages = {
+      'Rose': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/eba3a9bb85c33e017f3648eaf88d7189~tplv-obj.webp',
+      'TikTok': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/802a21ae29f9fae5abe3693de9f874bd~tplv-obj.webp',
+      'GG': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/3f02fa9594bd1495ff4e8aa5ae265eef~tplv-obj.webp',
+      'Ice Cream': 'placeholder.png',
+      'Ice Cream Cone': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/968820bc85e274713c795a6aef3f7c67~tplv-obj.webp',
+      "You're awesome": 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/e9cafce8279220ed26016a71076d6a8a.png~tplv-obj.webp',
+      'Love you so much': 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/fc549cf1bc61f9c8a1c97ebab68dced7.png~tplv-obj.webp',
+      'Glow Stick': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/8e1a5d66370c5586545e358e37c10d25~tplv-obj.webp',
+      'glowstick': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/8e1a5d66370c5586545e358e37c10d25~tplv-obj.webp',
+      'Cake Slice': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/f681afb4be36d8a321eac741d387f1e2~tplv-obj.webp',
+      "I'm Ready!": 'https://p16-webcast.tiktokcdn.com/img/alisg/webcast-sg/resource/6d399114462a24eab60a45ebc956c569.png~tplv-obj.webp',
+      'White Rose': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/a2d81f3847457be9083a9c76a59b08cb~tplv-obj.webp',
+      'Go Popular': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/7409093749226737409.png',
+      'Heart': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/dd300fd35a757d751301fba862a258f1~tplv-obj.webp',
+      'Chilli': 'https://p16-webcast.tiktokcdn.com/img/maliva/webcast-va/resource/7346640341726892802.png',
+    
+    };
+
+    // Dados dos países
+    const countries = [
+      { id: 'brazil', code: 'BR', name: 'Brasil', color: '#009c3b', gift: 'Rose' },
+      { id: 'argentina', code: 'AR', name: 'Argentina', color: '#74acdf', gift: 'TikTok' },
+      { id: 'mexico', code: 'MX', name: 'México', color: '#006847', gift: 'GG' },
+      { id: 'usa', code: 'US', name: 'EUA', color: '#3c3b6e', gift: 'Ice Cream Cone' },
+      { id: 'portugal', code: 'PT', name: 'Portugal', color: '#006600', gift: "You're awesome" },
+      { id: 'spain', code: 'ES', name: 'Espanha', color: '#c60b1e', gift: 'Cake Slice' },
+      { id: 'france', code: 'FR', name: 'França', color: '#0055a4', gift: 'Love you so much' },
+      { id: 'italy', code: 'IT', name: 'Itália', color: '#008c45', gift: 'Glow Stick' },
+      { id: 'southkorea', code: 'KR', name: 'Coreia', color: '#003478', gift: "I'm Ready!" },
+      { id: 'peru', code: 'PE', name: 'Peru', color: '#d91023', gift: 'Heart' },
+      { id: 'chile', code: 'CL', name: 'Chile', color: '#0039a6', gift: 'White Rose' },
+      { id: 'paraguay', code: 'PY', name: 'Paraguai', color: '#0038a8', gift: 'Go Popular' }
+    ];
+
+    // Fallback: gera URL alternativa baseada no nome
+    function getGiftImageUrl(giftName) {
+      if (giftImages[giftName]) {
+        return giftImages[giftName];
+      }
+      // Fallback para placeholder
+      return `data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect fill="%23333" width="48" height="48" rx="8"/><text x="50%" y="55%" dominant-baseline="middle" text-anchor="middle" font-size="24">🎁</text></svg>`;
+    }
+
+    // Renderiza o overlay
+    function render() {
+      const overlay = document.getElementById('overlay');
+      
+      overlay.innerHTML = countries
+        .filter(c => c.gift)
+        .map(c => `
+          <div class="country-row" id="row-${c.id}" style="--color: ${c.color}">
+            <img 
+              class="gift-img" 
+              src="${getGiftImageUrl(c.gift)}"
+              alt="${c.gift}"
+              onerror="this.src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 48 48%22><rect fill=%22%23333%22 width=%2248%22 height=%2248%22 rx=%228%22/><text x=%2250%%22 y=%2255%%22 dominant-baseline=%22middle%22 text-anchor=%22middle%22 font-size=%2224%22>🎁</text></svg>'"
+            >
+            <span class="arrow">→</span>
+            <img 
+              class="flag-img" 
+              src="https://flagcdn.com/w80/${c.code.toLowerCase()}.png"
+              alt="${c.name}"
+            >
+            <span class="country-name">${c.name}</span>
+          </div>
+        `).join('');
+    }
+
+    // Destaca país
+    function highlight(countryId) {
+      const row = document.getElementById(`row-${countryId}`);
+      if (row) {
+        row.classList.remove('highlight');
+        void row.offsetWidth;
+        row.classList.add('highlight');
+      }
+    }
+
+    // Teste
+    function testFlash() {
+      const random = countries[Math.floor(Math.random() * countries.length)];
+      highlight(random.id);
+    }
+
+    // Socket.IO
+    try {
+      const socket = io();
+      socket.on('gift', (e) => e.countryId && highlight(e.countryId));
+    } catch(e) {}
+
+    // Init
+    render();
+  </script>
+</body>
+</html>

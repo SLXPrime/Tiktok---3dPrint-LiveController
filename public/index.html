@@ -1,0 +1,1042 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🎨 TikTok Plotter Live</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <script src="/socket.io/socket.io.js"></script>
+  <style>
+    :root {
+      --bg-primary: #0a0a0f;
+      --bg-secondary: #12121a;
+      --bg-card: #1a1a24;
+      --bg-hover: #222230;
+      --accent-pink: #ff2d55;
+      --accent-cyan: #00f5d4;
+      --accent-purple: #7b61ff;
+      --accent-yellow: #ffe66d;
+      --text-primary: #ffffff;
+      --text-secondary: #8888aa;
+      --text-muted: #555566;
+      --border-color: #2a2a3a;
+      --success: #00d26a;
+      --warning: #ffaa00;
+      --danger: #ff4444;
+      --gradient-tiktok: linear-gradient(135deg, #ff2d55 0%, #00f5d4 100%);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Space Grotesk', -apple-system, sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Background Pattern */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: 
+        radial-gradient(ellipse at 20% 20%, rgba(255, 45, 85, 0.1) 0%, transparent 50%),
+        radial-gradient(ellipse at 80% 80%, rgba(0, 245, 212, 0.08) 0%, transparent 50%),
+        radial-gradient(ellipse at 50% 50%, rgba(123, 97, 255, 0.05) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 20px 30px;
+      background: var(--bg-card);
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+      margin-bottom: 24px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .logo-icon {
+      width: 50px;
+      height: 50px;
+      background: var(--gradient-tiktok);
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      animation: pulse 2s ease-in-out infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+
+    .logo h1 {
+      font-size: 24px;
+      font-weight: 700;
+      background: var(--gradient-tiktok);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .logo span {
+      font-size: 13px;
+      color: var(--text-secondary);
+      display: block;
+      margin-top: 2px;
+    }
+
+    .status-badges {
+      display: flex;
+      gap: 12px;
+    }
+
+    .badge {
+      padding: 10px 18px;
+      border-radius: 30px;
+      font-size: 13px;
+      font-weight: 500;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+    }
+
+    .badge .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+
+    .badge.connected .dot {
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+
+    .badge.disconnected .dot {
+      background: var(--danger);
+    }
+
+    /* Main Grid */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 400px;
+      gap: 24px;
+    }
+
+    @media (max-width: 1200px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border-radius: 20px;
+      border: 1px solid var(--border-color);
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+    }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .card-title .icon {
+      font-size: 20px;
+    }
+
+    /* Control Panel */
+    .control-buttons {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .btn {
+      padding: 14px 28px;
+      border-radius: 12px;
+      border: none;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      background: var(--gradient-tiktok);
+      color: white;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(255, 45, 85, 0.3);
+    }
+
+    .btn-secondary {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-hover);
+      border-color: var(--accent-cyan);
+    }
+
+    .btn-danger {
+      background: var(--danger);
+      color: white;
+    }
+
+    .btn-danger:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 30px rgba(255, 68, 68, 0.3);
+    }
+
+    .btn-warning {
+      background: var(--warning);
+      color: var(--bg-primary);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+
+    /* Input Group */
+    .input-group {
+      display: flex;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .input-group input {
+      flex: 1;
+      padding: 14px 20px;
+      border-radius: 12px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+      font-family: inherit;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    .input-group input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    .input-group input::placeholder {
+      color: var(--text-muted);
+    }
+
+    /* Countries Grid */
+    .countries-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 16px;
+    }
+
+    .country-card {
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+      transition: all 0.2s ease;
+      cursor: pointer;
+    }
+
+    .country-card:hover {
+      border-color: var(--accent-purple);
+      transform: translateY(-2px);
+    }
+
+    .country-header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .country-flag {
+      font-size: 32px;
+    }
+
+    .country-name {
+      font-size: 16px;
+      font-weight: 600;
+    }
+
+    .country-name-en {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .country-progress {
+      margin-bottom: 12px;
+    }
+
+    .progress-bar {
+      height: 8px;
+      background: var(--bg-primary);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.5s ease;
+    }
+
+    .progress-text {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 8px;
+    }
+
+    .progress-text .lines-count {
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--accent-cyan);
+    }
+
+    /* Activity Log */
+    .activity-log {
+      max-height: 400px;
+      overflow-y: auto;
+    }
+
+    .activity-log::-webkit-scrollbar {
+      width: 6px;
+    }
+
+    .activity-log::-webkit-scrollbar-track {
+      background: var(--bg-secondary);
+      border-radius: 3px;
+    }
+
+    .activity-log::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 3px;
+    }
+
+    .activity-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      background: var(--bg-secondary);
+      border-radius: 12px;
+      margin-bottom: 8px;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateX(-20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .activity-icon {
+      font-size: 24px;
+    }
+
+    .activity-content {
+      flex: 1;
+    }
+
+    .activity-user {
+      font-weight: 600;
+      color: var(--accent-pink);
+    }
+
+    .activity-action {
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .activity-time {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--bg-secondary);
+      border-radius: 16px;
+      padding: 20px;
+      text-align: center;
+      border: 1px solid var(--border-color);
+    }
+
+    .stat-value {
+      font-size: 36px;
+      font-weight: 700;
+      font-family: 'JetBrains Mono', monospace;
+      background: var(--gradient-tiktok);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .stat-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+
+    /* Paper Preview */
+    .paper-preview {
+      background: white;
+      border-radius: 8px;
+      padding: 16px;
+      aspect-ratio: 200/280;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .paper-line {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      height: 2px;
+      transform-origin: left;
+      transition: all 0.3s ease;
+    }
+
+    /* Running State */
+    .running-indicator {
+      display: none;
+      align-items: center;
+      gap: 12px;
+      padding: 16px 24px;
+      background: linear-gradient(135deg, rgba(255, 45, 85, 0.1) 0%, rgba(0, 245, 212, 0.1) 100%);
+      border-radius: 12px;
+      margin-bottom: 20px;
+      border: 1px solid rgba(255, 45, 85, 0.3);
+    }
+
+    .running-indicator.active {
+      display: flex;
+    }
+
+    .running-dot {
+      width: 12px;
+      height: 12px;
+      background: var(--accent-pink);
+      border-radius: 50%;
+      animation: blink 1s ease-in-out infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .running-text {
+      font-weight: 600;
+    }
+
+    /* Empty State */
+    .empty-state {
+      text-align: center;
+      padding: 40px;
+      color: var(--text-secondary);
+    }
+
+    .empty-state .icon {
+      font-size: 48px;
+      margin-bottom: 16px;
+    }
+
+    /* Toast Notifications */
+    .toast-container {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 1000;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 16px 24px;
+      margin-top: 12px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      animation: toastIn 0.3s ease;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+    }
+
+    @keyframes toastIn {
+      from {
+        opacity: 0;
+        transform: translateX(100px);
+      }
+      to {
+        opacity: 1;
+        transform: translateX(0);
+      }
+    }
+
+    .toast.success {
+      border-color: var(--success);
+    }
+
+    .toast.error {
+      border-color: var(--danger);
+    }
+
+    /* Footer */
+    footer {
+      text-align: center;
+      padding: 24px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
+
+    footer a {
+      color: var(--accent-cyan);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Header -->
+    <header>
+      <div class="logo">
+        <div class="logo-icon">🎨</div>
+        <div>
+          <h1>TikTok Plotter Live</h1>
+          <span>Ender 3 V3 KE • Klipper + Moonraker</span>
+        </div>
+      </div>
+      <div class="status-badges">
+        <div class="badge" id="printerBadge">
+          <span class="dot"></span>
+          <span>Impressora</span>
+        </div>
+        <div class="badge" id="tiktokBadge">
+          <span class="dot"></span>
+          <span>TikTok</span>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-grid">
+      <!-- Left Column -->
+      <div class="left-column">
+        <!-- Control Panel -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="icon">🎮</span>
+              Painel de Controle
+            </h2>
+          </div>
+
+          <div class="input-group">
+            <input type="text" id="tiktokUsername" placeholder="@username do TikTok">
+            <input type="text" id="printerHost" placeholder="IP da impressora (ex: 192.168.1.100)">
+          </div>
+
+          <div class="running-indicator" id="runningIndicator">
+            <div class="running-dot"></div>
+            <span class="running-text">Plotter em execução - aguardando presentes...</span>
+          </div>
+
+          <div class="control-buttons">
+            <button class="btn btn-primary" id="btnStart" onclick="startPlotter()">
+              ▶️ Iniciar
+            </button>
+            <button class="btn btn-secondary" id="btnPause" onclick="pausePlotter()" disabled>
+              ⏸️ Pausar
+            </button>
+            <button class="btn btn-secondary" id="btnResume" onclick="resumePlotter()" disabled style="display:none;">
+              ▶️ Continuar
+            </button>
+            <button class="btn btn-secondary" id="btnStop" onclick="stopPlotter()" disabled>
+              ⏹️ Parar
+            </button>
+            <button class="btn btn-warning" id="btnReset" onclick="resetStats()">
+              🔄 Reset
+            </button>
+            <button class="btn btn-danger" id="btnEmergency" onclick="emergencyStop()">
+              🚨 PARADA
+            </button>
+          </div>
+        </div>
+
+        <!-- Stats -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <div class="stat-value" id="totalLines">0</div>
+            <div class="stat-label">Linhas Totais</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="queueSize">0</div>
+            <div class="stat-label">Na Fila</div>
+          </div>
+          <div class="stat-card">
+            <div class="stat-value" id="viewerCount">0</div>
+            <div class="stat-label">Viewers</div>
+          </div>
+        </div>
+
+        <!-- Countries -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="icon">🌍</span>
+              Países - Progresso das Linhas
+            </h2>
+            <span style="color: var(--text-secondary); font-size: 13px;">
+              Clique para adicionar linha manual
+            </span>
+          </div>
+          <div class="countries-grid" id="countriesGrid">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column -->
+      <div class="right-column">
+        <!-- Paper Preview -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="icon">📄</span>
+              Preview do Papel
+            </h2>
+          </div>
+          <div class="paper-preview" id="paperPreview">
+            <!-- Lines drawn by JS -->
+          </div>
+        </div>
+        <!-- Camera preview -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="icon">📷</span>
+              Preview da Câmera
+            </h2>
+          </div>
+          <div class="camera-preview" id="cameraPreview">
+            <img src="http://192.168.0.149:8080/?action=stream" width="350px" alt="Preview da Câmera">
+          </div>
+        </div>
+        <!-- Activity Log -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">
+              <span class="icon">📜</span>
+              Atividade Recente
+            </h2>
+          </div>
+          <div class="activity-log" id="activityLog">
+            <div class="empty-state">
+              <div class="icon">🎁</div>
+              <p>Aguardando presentes...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <footer>
+      TikTok Plotter Live • Feito com ❤️ para lives criativas
+    </footer>
+  </div>
+
+  <!-- Toast Container -->
+  <div class="toast-container" id="toastContainer"></div>
+
+  <script>
+    // ==================== Socket.IO Connection ====================
+    const socket = io();
+    
+    // ==================== State ====================
+    let state = {
+      isRunning: false,
+      isPaused: false,
+      isDrawing: false,
+      countries: [],
+      countryStats: {},
+      totalLinesDrawn: 0,
+      commandQueue: [],
+      printerConnected: false,
+      tiktokConnected: false
+    };
+
+    // Country colors for progress bars
+    const countryColors = {
+      brazil: '#009c3b',
+      argentina: '#74acdf',
+      mexico: '#006847',
+      usa: '#3c3b6e',
+      portugal: '#006600',
+      spain: '#c60b1e',
+      france: '#0055a4',
+      germany: '#dd0000',
+      italy: '#008c45',
+      japan: '#bc002d',
+      southkorea: '#003478',
+      china: '#de2910'
+    };
+
+    // ==================== Socket Events ====================
+    socket.on('connect', () => {
+      console.log('✅ Conectado ao servidor');
+      fetchStatus();
+    });
+
+    socket.on('state', (newState) => {
+      state = { ...state, ...newState };
+      updateUI();
+    });
+
+    socket.on('gift', (event) => {
+      addActivityItem(event);
+      showToast(`🎁 ${event.nickname} enviou presente → ${event.countryFlag} ${event.countryName}`, 'success');
+    });
+
+    socket.on('drawingStarted', (command) => {
+      showToast(`🖊️ Desenhando linha para ${command.countryId}...`, 'info');
+    });
+
+    socket.on('drawingCompleted', (command) => {
+      // UI updates via state
+    });
+
+    socket.on('tiktokConnected', () => {
+      state.tiktokConnected = true;
+      updateStatusBadges();
+      showToast('✅ Conectado ao TikTok!', 'success');
+    });
+
+    socket.on('tiktokDisconnected', () => {
+      state.tiktokConnected = false;
+      updateStatusBadges();
+      showToast('📴 Desconectado do TikTok', 'error');
+    });
+
+    socket.on('emergencyStop', () => {
+      showToast('🚨 PARADA DE EMERGÊNCIA ACIONADA!', 'error');
+    });
+
+    // ==================== API Functions ====================
+    async function fetchStatus() {
+      try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+        if (data.success) {
+          state.printerConnected = data.data.printer.connected;
+          state.tiktokConnected = data.data.tiktok.isConnected;
+          state.countries = data.data.countries;
+          state = { ...state, ...data.data.plotter };
+          updateUI();
+        }
+      } catch (error) {
+        console.error('Erro ao buscar status:', error);
+      }
+    }
+
+    async function startPlotter() {
+      const username = document.getElementById('tiktokUsername').value;
+      const host = document.getElementById('printerHost').value;
+
+      if (host) {
+        await fetch('/api/config', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ moonrakerHost: host })
+        });
+      }
+
+      try {
+        const response = await fetch('/api/plotter/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username })
+        });
+        const data = await response.json();
+        if (data.success) {
+          showToast('🚀 Plotter iniciado!', 'success');
+        } else {
+          showToast('❌ Erro ao iniciar: ' + (data.error || 'Erro desconhecido'), 'error');
+        }
+      } catch (error) {
+        showToast('❌ Erro de conexão', 'error');
+      }
+    }
+
+    async function stopPlotter() {
+      await fetch('/api/plotter/stop', { method: 'POST' });
+      showToast('⏹️ Plotter parado', 'info');
+    }
+
+    async function pausePlotter() {
+      await fetch('/api/plotter/pause', { method: 'POST' });
+      showToast('⏸️ Plotter pausado', 'info');
+    }
+
+    async function resumePlotter() {
+      await fetch('/api/plotter/resume', { method: 'POST' });
+      showToast('▶️ Plotter retomado', 'info');
+    }
+
+    async function resetStats() {
+      if (confirm('Tem certeza que deseja resetar as estatísticas? (Novo papel)')) {
+        await fetch('/api/plotter/reset', { method: 'POST' });
+        showToast('🔄 Estatísticas resetadas', 'info');
+      }
+    }
+
+    async function emergencyStop() {
+      await fetch('/api/plotter/emergency-stop', { method: 'POST' });
+    }
+
+    async function addManualLine(countryId) {
+      await fetch('/api/plotter/add-line', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ countryId })
+      });
+    }
+
+    // ==================== UI Functions ====================
+    function updateUI() {
+      updateStatusBadges();
+      updateControlButtons();
+      updateStats();
+      updateCountriesGrid();
+      updatePaperPreview();
+    }
+
+    function updateStatusBadges() {
+      const printerBadge = document.getElementById('printerBadge');
+      const tiktokBadge = document.getElementById('tiktokBadge');
+
+      printerBadge.className = 'badge ' + (state.printerConnected ? 'connected' : 'disconnected');
+      tiktokBadge.className = 'badge ' + (state.tiktokConnected ? 'connected' : 'disconnected');
+    }
+
+    function updateControlButtons() {
+      const btnStart = document.getElementById('btnStart');
+      const btnPause = document.getElementById('btnPause');
+      const btnResume = document.getElementById('btnResume');
+      const btnStop = document.getElementById('btnStop');
+      const runningIndicator = document.getElementById('runningIndicator');
+
+      btnStart.disabled = state.isRunning;
+      btnPause.disabled = !state.isRunning || state.isPaused;
+      btnStop.disabled = !state.isRunning;
+
+      btnPause.style.display = state.isPaused ? 'none' : 'flex';
+      btnResume.style.display = state.isPaused ? 'flex' : 'none';
+      btnResume.disabled = !state.isPaused;
+
+      runningIndicator.classList.toggle('active', state.isRunning && !state.isPaused);
+    }
+
+    function updateStats() {
+      document.getElementById('totalLines').textContent = state.totalLinesDrawn || 0;
+      document.getElementById('queueSize').textContent = state.commandQueue?.length || 0;
+    }
+
+    function updateCountriesGrid() {
+      const grid = document.getElementById('countriesGrid');
+      if (!state.countries || state.countries.length === 0) {
+        fetchCountries();
+        return;
+      }
+
+      grid.innerHTML = state.countries.map(item => {
+        const country = item.country;
+        const linesDrawn = item.linesDrawn || 0;
+        const maxLines = item.maxLines || 50;
+        const percentage = (linesDrawn / maxLines) * 100;
+        const color = countryColors[country.id] || '#7b61ff';
+
+        return `
+          <div class="country-card" onclick="addManualLine('${country.id}')">
+            <div class="country-header">
+              <span class="country-flag">${country.flag}</span>
+              <div>
+                <div class="country-name">${country.name}</div>
+                <div class="country-name-en">${country.nameEn}</div>
+              </div>
+            </div>
+            <div class="country-progress">
+              <div class="progress-bar">
+                <div class="progress-fill" style="width: ${percentage}%; background: ${color};"></div>
+              </div>
+              <div class="progress-text">
+                <span class="lines-count">${linesDrawn}</span>
+                <span>/ ${maxLines} linhas</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function fetchCountries() {
+      try {
+        const response = await fetch('/api/plotter/countries');
+        const data = await response.json();
+        if (data.success) {
+          state.countries = data.data;
+          updateCountriesGrid();
+          updatePaperPreview();
+        }
+      } catch (error) {
+        console.error('Erro ao buscar países:', error);
+      }
+    }
+
+    function updatePaperPreview() {
+      const preview = document.getElementById('paperPreview');
+      if (!state.countries || state.countries.length === 0) return;
+
+      const numCountries = state.countries.length;
+      const heightPerCountry = 100 / numCountries;
+
+      preview.innerHTML = state.countries.map((item, index) => {
+        const country = item.country;
+        const linesDrawn = item.linesDrawn || 0;
+        const maxLines = item.maxLines || 50;
+        const color = countryColors[country.id] || '#7b61ff';
+        const baseTop = index * heightPerCountry + 2;
+        const lineHeight = (heightPerCountry - 4) / maxLines;
+
+        let lines = '';
+        for (let i = 0; i < linesDrawn; i++) {
+          const top = baseTop + (i * lineHeight);
+          lines += `<div class="paper-line" style="top: ${top}%; background: ${color};"></div>`;
+        }
+        return lines;
+      }).join('');
+    }
+
+    function addActivityItem(event) {
+      const log = document.getElementById('activityLog');
+      const emptyState = log.querySelector('.empty-state');
+      if (emptyState) emptyState.remove();
+
+      const item = document.createElement('div');
+      item.className = 'activity-item';
+      item.innerHTML = `
+        <span class="activity-icon">${event.countryFlag || '🎁'}</span>
+        <div class="activity-content">
+          <span class="activity-user">@${event.nickname}</span>
+          <div class="activity-action">
+            Enviou ${event.giftName} → ${event.countryName || 'País'}
+          </div>
+        </div>
+        <span class="activity-time">${new Date().toLocaleTimeString()}</span>
+      `;
+
+      log.insertBefore(item, log.firstChild);
+
+      // Keep only last 50 items
+      while (log.children.length > 50) {
+        log.removeChild(log.lastChild);
+      }
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const toast = document.createElement('div');
+      toast.className = `toast ${type}`;
+      toast.innerHTML = `<span>${message}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        setTimeout(() => toast.remove(), 300);
+      }, 4000);
+    }
+
+    // ==================== Init ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      fetchStatus();
+      setInterval(fetchStatus, 5000);
+    });
+  </script>
+</body>
+</html>
+
